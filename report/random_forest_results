@@ -1,0 +1,139 @@
+# Random Forest Classifier Results
+
+## 1. Model Purpose
+This model was developed to diagnose rotor condition using a simplified set of balancing inputs based on real two-plane balancing workflow measurements.
+
+### Inputs used
+- RPM
+- Plane 1 amplitude
+- Plane 1 phase
+- Plane 2 amplitude
+- Plane 2 phase
+- Trial mass
+- Trial angle
+- Trial radius
+
+### Outputs predicted
+- Balance State
+  - balanced
+  - imbalanced
+- Unbalance Type
+  - static
+  - couple
+  - dynamic
+  - quasi-static
+
+---
+
+## 2. Why Random Forest Was Chosen
+Random Forest Classifier was selected because it performs well on tabular engineering data and can model nonlinear relationships between vibration measurements and rotor conditions. It is also robust to noise and provides feature importance values, which helps explain which measurements influence the classification most strongly.
+
+---
+
+## 3. Training Split
+The dataset was split using an 80/20 training split.
+
+- 80% of the data was used for training
+- 20% of the data was used for testing
+
+This split was chosen because it provides enough training data for the model to learn useful patterns while still reserving unseen data to evaluate how well the model generalizes.
+
+---
+
+## 4. Backend Process
+The backend workflow for this classifier was:
+
+1. Synthetic rotor balancing cases were generated in `data_generator.py`
+2. Labeling rules for balance state and unbalance type were applied in `label_rules.py`
+3. The dataset was saved as a CSV file
+4. `train_model.py` loaded the dataset
+5. A Random Forest classifier was trained for:
+   - balance state
+   - unbalance type
+6. Accuracy, classification report, confusion matrix, and feature importances were printed
+7. The trained models were saved in `ml_data/models`
+8. `predictor.py` loaded the saved models and made predictions
+9. `app.py` connected the prediction model to the webpage
+10. `index.html` allowed the user to enter balancing measurements and receive a machine diagnosis
+
+---
+
+## 5. Features and Their Importance
+The most important features were the vibration amplitudes and phase measurements from Plane 1 and Plane 2, followed by trial mass properties. This is physically meaningful because real balancing decisions are largely determined by vibration magnitude and phase relationships between measurement planes.
+
+Top features observed:
+- (put your top feature 1 here)
+- (put your top feature 2 here)
+- (put your top feature 3 here)
+- (put your top feature 4 here)
+
+---
+
+## 6. Classification Results
+
+### Balance State Accuracy
+- Accuracy: (insert value)
+
+### Unbalance Type Accuracy
+- Accuracy: (insert value)
+
+### Observations
+The model correctly distinguished several balancing states and unbalance patterns during testing on the webpage.
+
+Examples observed:
+- Case 1:
+  - Balance State: imbalanced
+  - Unbalance Type: couple
+  - Balance Confidence: 1.00
+  - Unbalance Confidence: 0.34
+
+- Case 2:
+  - Balance State: imbalanced
+  - Unbalance Type: dynamic
+  - Balance Confidence: 1.00
+  - Unbalance Confidence: 0.665
+
+- Case 3:
+  - Balance State: imbalanced
+  - Unbalance Type: quasi-static
+  - Balance Confidence: 0.97
+  - Unbalance Confidence: 0.53
+
+- Case 4:
+  - Balance State: balanced
+  - Unbalance Type: quasi-static
+  - Balance Confidence: 0.975
+  - Unbalance Confidence: 0.42
+
+These results show that the model was generally strong in classifying balance state, while unbalance type predictions were more variable and less confident.
+
+---
+
+## 7. Precision, Recall, and Interpretation
+The classification report showed that some unbalance classes were detected more reliably than others.
+
+Static and couple unbalance tended to be classified more consistently because their amplitude and phase relationships are more distinct. Dynamic unbalance was harder to classify because its behavior overlaps more with other patterns, which lowers precision and recall.
+
+This explains why some predictions had lower confidence values even when the balance state classification remained strong.
+
+---
+
+## 8. Strengths of the Random Forest Model
+- Works well with tabular balancing data
+- Handles nonlinear relationships
+- Easy to interpret through feature importance
+- Strong performance for balance-state classification
+- Robust enough for an engineering proof-of-concept model
+
+---
+
+## 9. Limitations
+- The dataset is synthetic, not fully real shop data
+- Some unbalance categories overlap in feature space
+- Dynamic and quasi-static cases may be harder to separate
+- Confidence values for unbalance type are lower than for balance state
+
+---
+
+## 10. Summary
+The Random Forest classifier provided a strong first machine learning model for this project. It successfully diagnosed balance state and produced meaningful unbalance-type predictions from simplified balancing inputs. While some classes were harder to separate than others, the model established a strong baseline for comparison with future classifiers.

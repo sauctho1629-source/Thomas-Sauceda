@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Two-Plane Rotor Balancing Simulation</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>Two-Plane Rotor Balancing Simulation</h1>
+
+        <p>
+            This simulation models rotor imbalance in a front plane and a rear plane.
+            The graph compares vibration force before and after ideal balancing correction.
+        </p>
+
+ <form id="simForm">
+
+    <h2>Input Parameters</h2>
+
+    <h3>Front Plane</h3>
+       Mass: <input id="front_mass" name="front_mass" value="{{ front_mass }}"><br>
+        Radius: <input id="front_radius" name="front_radius" value="{{ front_radius }}"><br>
+        Angle: <input id="front_angle" name="front_angle" value="{{ front_angle }}"><br>
+
+    <h3>Rear Plane</h3>
+        Mass: <input id="rear_mass" name="rear_mass" value="{{ rear_mass }}"><br>
+        Radius: <input id="rear_radius" name="rear_radius" value="{{ rear_radius }}"><br>
+        Angle: <input id="rear_angle" name="rear_angle" value="{{ rear_angle }}"><br>
+
+    <h3>RPM Range</h3>
+        Min: <input id="rpm_min" name="rpm_min" value="{{ rpm_min }}"><br>
+        Max: <input id="rpm_max" name="rpm_max" value="{{ rpm_max }}"><br>
+    <h3>Balancing Quality</h3>
+        Correction Efficiency: <input id="correction_efficiency" name="correction_efficiency" value="{{ correction_efficiency }}"><br>
+        Angle Error (deg): <input id="angle_error_deg" name="angle_error_deg" value="{{ angle_error_deg }}"><br>
+
+    
+
+        <button type="button" onclick="runSimulation()">Run Simulation</button>
+
+    </form>
+
+       
+    <h2>Force vs RPM Graph</h2>
+    <img id="plotImage"
+         src="/plot.png?front_mass={{ front_mass }}&front_radius={{ front_radius }}&front_angle={{ front_angle }}&rear_mass={{ rear_mass }}&rear_radius={{ rear_radius }}&rear_angle={{ rear_angle }}&rpm_min={{ rpm_min }}&rpm_max={{ rpm_max }}&correction_efficiency={{ correction_efficiency }}&angle_error_deg={{ angle_error_deg }}"
+        alt="Rotor balancing graph">
+
+    <h2>Vector Diagram</h2>
+    <img id="vectorPlotImage"
+         src="/vector_plot.png?front_mass={{ front_mass }}&front_radius={{ front_radius }}&front_angle={{ front_angle }}&rear_mass={{ rear_mass }}&rear_radius={{ rear_radius }}&rear_angle={{ rear_angle }}&rpm_min={{ rpm_min }}&rpm_max={{ rpm_max }}&correction_efficiency={{ correction_efficiency }}&angle_error_deg={{ angle_error_deg }}"
+        alt="Vector diagram">
+
+    <h2>Rotor Animation</h2>
+
+<div class="animation-layout">
+    <div>
+        <canvas id="rotorCanvas" width="520" height="420"></canvas>
+    </div>
+
+    <div class="results-box animation-text">
+        <h3>What the Animation Shows</h3>
+        <p>
+            This animation represents the end view of a rotating rotor. The gray circular body
+            represents the rotor, while the dark center represents the shaft. The red marker shows
+            an imbalance mass rotating with the rotor.
+        </p>
+        <p>
+            As the rotor spins, the imbalance mass creates a centrifugal force that changes direction
+            continuously. This force produces vibration, which is why amplitude and phase measurements
+            are important in rotor balancing.
+        </p>
+        <p>
+            The green marker represents a correction mass placed opposite the imbalance. Its purpose is
+            to reduce the net rotating force and bring the rotor closer to a balanced condition.
+        </p>
+    </div>
+</div>
+
+<div class="download-buttons">
+    <p>
+        <a id="downloadForceGraph"
+           href="/plot.png?front_mass={{ front_mass }}&front_radius={{ front_radius }}&front_angle={{ front_angle }}&rear_mass={{ rear_mass }}&rear_radius={{ rear_radius }}&rear_angle={{ rear_angle }}&rpm_min={{ rpm_min }}&rpm_max={{ rpm_max }}&correction_efficiency={{ correction_efficiency }}&angle_error_deg={{ angle_error_deg }}"
+           download="force_vs_rpm_graph.png">
+            <button type="button">Download Force Graph</button>
+        </a>
+    </p>
+
+    <p>
+        <a id="downloadVectorGraph"
+           href="/vector_plot.png?front_mass={{ front_mass }}&front_radius={{ front_radius }}&front_angle={{ front_angle }}&rear_mass={{ rear_mass }}&rear_radius={{ rear_radius }}&rear_angle={{ rear_angle }}&rpm_min={{ rpm_min }}&rpm_max={{ rpm_max }}&correction_efficiency={{ correction_efficiency }}&angle_error_deg={{ angle_error_deg }}"
+           download="vector_diagram.png">
+            <button type="button">Download Vector Diagram</button>
+        </a>
+    </p>
+
+    <p>
+        <button type="button" onclick="downloadAnimationSnapshot()">Download Animation Snapshot</button>
+    </p>
+</div>
+
+     <div class="results-box" id="resultsBox">
+        <h2>Balancing Results</h2>
+        <p><strong>Front correction mass:</strong> <span id="frontCorrectionMass">{{ results.front_correction_mass }}</span> kg</p>
+        <p><strong>Front correction radius:</strong> <span id="frontCorrectionRadius">{{ results.front_correction_radius }}</span> m</p>
+        <p><strong>Front correction angle:</strong> <span id="frontCorrectionAngle">{{ results.front_correction_angle }}</span>°</p>
+
+        <p><strong>Rear correction mass:</strong> <span id="rearCorrectionMass">{{ results.rear_correction_mass }}</span> kg</p>
+        <p><strong>Rear correction radius:</strong> <span id="rearCorrectionRadius">{{ results.rear_correction_radius }}</span> m</p>
+        <p><strong>Rear correction angle:</strong> <span id="rearCorrectionAngle">{{ results.rear_correction_angle }}</span>°</p>
+
+        <p><strong>Net unbalance before balancing:</strong> <span id="beforeUnbalance">{{ results.before_unbalance }}</span></p>
+        <p><strong>Net unbalance after balancing:</strong> <span id="afterUnbalance">{{ results.after_unbalance }}</span></p>
+        <p><strong>Correction efficiency:</strong> <span id="correctionEfficiency">{{ results.correction_efficiency }}</span></p>
+        <p><strong>Angle error:</strong> <span id="angleError">{{ results.angle_error_deg }}</span>°</p>
+        </div>
+
+    </div>
+
+<script>
+function runSimulation() {
+    const params = new URLSearchParams({
+        front_mass: document.getElementById("front_mass").value,
+        front_radius: document.getElementById("front_radius").value,
+        front_angle: document.getElementById("front_angle").value,
+        rear_mass: document.getElementById("rear_mass").value,
+        rear_radius: document.getElementById("rear_radius").value,
+        rear_angle: document.getElementById("rear_angle").value,
+        rpm_min: document.getElementById("rpm_min").value,
+        rpm_max: document.getElementById("rpm_max").value,
+        correction_efficiency: document.getElementById("correction_efficiency").value,
+        angle_error_deg: document.getElementById("angle_error_deg").value,
+        model_type: document.getElementById("model_type").value
+        t: Date.now()
+    });
+
+    const query = params.toString();
+
+    document.getElementById("plotImage").src = "/plot.png?" + query;
+    document.getElementById("vectorPlotImage").src = "/vector_plot.png?" + query;
+    document.getElementById("downloadForceGraph").href = "/plot.png?" + query;
+    document.getElementById("downloadVectorGraph").href = "/vector_plot.png?" + query;
+
+    fetch("/results?" + query)
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById("frontCorrectionMass").textContent = data.front_correction_mass.toFixed(4);
+            document.getElementById("frontCorrectionRadius").textContent = data.front_correction_radius.toFixed(4);
+            document.getElementById("frontCorrectionAngle").textContent = data.front_correction_angle.toFixed(2);
+
+            document.getElementById("rearCorrectionMass").textContent = data.rear_correction_mass.toFixed(4);
+            document.getElementById("rearCorrectionRadius").textContent = data.rear_correction_radius.toFixed(4);
+            document.getElementById("rearCorrectionAngle").textContent = data.rear_correction_angle.toFixed(2);
+
+            document.getElementById("beforeUnbalance").textContent = data.before_unbalance.toFixed(6);
+            document.getElementById("afterUnbalance").textContent = data.after_unbalance.toFixed(6);
+            document.getElementById("correctionEfficiency").textContent = data.correction_efficiency.toFixed(2);
+            document.getElementById("angleError").textContent = data.angle_error_deg.toFixed(2);
+        })
+        .catch(error => {
+            console.error("Simulation update failed:", error);
+        });
+
+    drawRotorAnimation();
+}
+</script>
+
+<script>
+let rotorAngle = 0;
+
+function drawRotorAnimation() {
+    const canvas = document.getElementById("rotorCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const w = canvas.width;
+    const h = canvas.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const rotorRadius = 125;
+    const shaftRadius = 25;
+    const massRadius = 95;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Rotor body
+    ctx.beginPath();
+    ctx.arc(cx, cy, rotorRadius, 0, 2 * Math.PI);
+    ctx.fillStyle = "#e8edf3";
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#243b53";
+    ctx.stroke();
+
+    // Outer reference rings
+    ctx.setLineDash([8, 8]);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#d35400";
+    ctx.beginPath();
+    ctx.arc(cx, cy, massRadius, 0, 2 * Math.PI);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#7f8c8d";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 65, 0, 2 * Math.PI);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Shaft
+    ctx.beginPath();
+    ctx.arc(cx, cy, shaftRadius, 0, 2 * Math.PI);
+    ctx.fillStyle = "#111";
+    ctx.fill();
+
+    // Imbalance point
+    const ix = cx + massRadius * Math.cos(rotorAngle);
+    const iy = cy + massRadius * Math.sin(rotorAngle);
+
+    ctx.beginPath();
+    ctx.arc(ix, iy, 10, 0, 2 * Math.PI);
+    ctx.fillStyle = "#c0392b";
+    ctx.fill();
+
+    // Correction point opposite side
+    const cx2 = cx + massRadius * Math.cos(rotorAngle + Math.PI);
+    const cy2 = cy + massRadius * Math.sin(rotorAngle + Math.PI);
+
+    ctx.beginPath();
+    ctx.arc(cx2, cy2, 10, 0, 2 * Math.PI);
+    ctx.fillStyle = "#27ae60";
+    ctx.fill();
+
+    // Force arrow from center to imbalance
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(ix, iy);
+    ctx.strokeStyle = "#c0392b";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Labels
+    ctx.font = "16px Arial";
+    ctx.fillStyle = "#c0392b";
+    ctx.fillText("Imbalance", ix + 12, iy);
+
+    ctx.fillStyle = "#27ae60";
+    ctx.fillText("Correction", cx2 + 12, cy2);
+
+    ctx.fillStyle = "#243b53";
+    ctx.fillText("Rotor Body", 20, 30);
+    ctx.fillText("Shaft", cx - 20, cy + 55);
+
+    rotorAngle += 0.035;
+    requestAnimationFrame(drawRotorAnimation);
+}
+
+drawRotorAnimation();
+</script>
+
+<script>
+function downloadAnimationSnapshot() {
+    const canvas = document.getElementById("rotorCanvas");
+    const link = document.createElement("a");
+    link.download = "rotor_animation_snapshot.png";
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+}
+</script>
+
+</script>
+
+<h2>Machine Learning Rotor Diagnosis</h2>
+
+<div class="results-box">
+    <label>RPM</label>
+    <input id="rpm" value="2960">
+
+    <label>Plane 1 Amplitude</label>
+    <input id="p1_amp" value="8.27">
+
+    <label>Plane 1 Phase</label>
+    <input id="p1_phase" value="113">
+
+    <label>Plane 2 Amplitude</label>
+    <input id="p2_amp" value="5.76">
+
+    <label>Plane 2 Phase</label>
+    <input id="p2_phase" value="236">
+
+    <label>Trial Mass (g)</label>
+    <input id="trial_mass" value="7.6">
+
+    <label>Trial Angle (deg)</label>
+    <input id="trial_angle" value="45">
+
+    <label>Trial Radius (in)</label>
+    <input id="trial_radius" value="2.25">
+
+    <br><br>
+   <label for="model_type">Select Classifier:</label>
+    <select id="model_type" name="model_type">
+        <option value="rf">Random Forest</option>
+        <option value="lr">Logistic Regression</option>
+        <option value="svm">Support Vector Machine</option>
+        <option value="xgb">XGBoost</option>
+    </select>
+    <button type="button" onclick="runML()">Diagnose Rotor</button>
+</div>
+
+<div class="results-box" id="mlResults">
+    <h3>Machine Diagnosis</h3>
+    <p><strong>Balance State:</strong> --</p>
+    <p><strong>Unbalance Type:</strong> --</p>
+</div>
+
+
+<script>
+function runML() {
+    const params = new URLSearchParams({
+        rpm: document.getElementById("rpm").value,
+        p1_amp: document.getElementById("p1_amp").value,
+        p1_phase: document.getElementById("p1_phase").value,
+        p2_amp: document.getElementById("p2_amp").value,
+        p2_phase: document.getElementById("p2_phase").value,
+        trial_mass: document.getElementById("trial_mass").value,
+        trial_angle: document.getElementById("trial_angle").value,
+        trial_radius: document.getElementById("trial_radius").value,
+        model_type: document.getElementById("model_type").value
+    });
+
+    fetch("/ml_predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: params
+    })
+    .then(response => response.json())
+    .then(data => {
+    const modelSelect = document.getElementById("model_type");
+    const modelLabel = modelSelect.options[modelSelect.selectedIndex].text;
+
+    document.getElementById("mlResults").innerHTML = `
+        <h3>Machine Diagnosis</h3>
+        <p><strong>Classifier:</strong> ${modelLabel}</p>
+        <p><strong>Balance State:</strong> ${data.balance_state}</p>
+        <p><strong>Unbalance Type:</strong> ${data.unbalance_type}</p>
+        <p><strong>Balance Confidence:</strong> ${data.balance_state_confidence ?? "N/A"}</p>
+        <p><strong>Unbalance Confidence:</strong> ${data.unbalance_type_confidence ?? "N/A"}</p>
+    `;
+ })
+    .catch(error => {
+        console.error("ML prediction error:", error);
+    });
+}
+</script>
+
+
+<h2>Model Comparison Summary</h2>
+
+<div class="results-box">
+
+<h2>Model Comparison</h2>
+
+<table border="1" cellpadding="8" style="border-collapse: collapse; width:100%; text-align:center;">
+  <tr>
+    <th>Model</th>
+    <th>Balance State Accuracy</th>
+    <th>Unbalance Type Accuracy</th>
+    <th>Strength</th>
+  </tr>
+
+  <tr>
+    <td>Random Forest</td>
+    <td>1.0000</td>
+    <td>0.6767</td>
+    <td>Strong overall performance, interpretable</td>
+  </tr>
+
+  <tr>
+    <td>Logistic Regression</td>
+    <td>0.9900</td>
+    <td>0.3483</td>
+    <td>Works well for simple classification, struggles with complexity</td>
+  </tr>
+
+  <tr>
+    <td>SVM</td>
+    <td>0.5083</td>
+    <td>0.3517</td>
+    <td>Poor performance for this dataset</td>
+  </tr>
+
+  <tr>
+    <td>XGBoost</td>
+    <td>0.9983</td>
+    <td>0.7817</td>
+    <td>Best model for complex nonlinear relationships</td>
+  </tr>
+
+</table>
+
+</div>
+
+<p><strong>Balance State Prediction:</strong></p>
+<ul>
+  <li>Random Forest: 1.0000 (Best)</li>
+  <li>XGBoost: 0.9983</li>
+  <li>Logistic Regression: 0.9900</li>
+  <li>SVM: 0.5083</li>
+</ul>
+
+<p><strong>Unbalance Type Prediction:</strong></p>
+<ul>
+  <li>XGBoost: 0.7817 (Best)</li>
+  <li>Random Forest: 0.6767</li>
+  <li>SVM: 0.3517</li>
+  <li>Logistic Regression: 0.3483</li>
+</ul>
+
+<h2>SHAP Beeswarm Plot</h2>
+<div class="results-box">
+    <p>
+        This plot shows how the XGBoost model used the balancing input features
+        to classify unbalance type. Features farther to the top had stronger influence
+        on the model's predictions.
+    </p>
+
+    <img src="{{ url_for('static', filename='shap_beeswarm.png') }}"
+         alt="SHAP Beeswarm Plot"
+         style="max-width: 100%; height: auto; border: 1px solid #ccc; border-radius: 8px;">
+</div>
+
+<h3>SHAP Interpretation (XGBoost Model)</h3>
+<p>
+The SHAP beeswarm plot provides insight into how the XGBoost model makes predictions for unbalance type classification. 
+The most influential features were vibration amplitudes in both planes, followed closely by phase measurements. 
+This aligns with physical expectations, as imbalance directly affects vibration magnitude while phase differences help identify the type of imbalance.
+
+Lower-ranked features such as trial mass, trial angle, trial radius, and RPM contributed less to the model's predictions. 
+This suggests that the initial vibration response carries the majority of diagnostic information needed for classification.
+
+Overall, the SHAP analysis confirms that the model is learning meaningful physical relationships rather than relying on arbitrary patterns, 
+which strengthens the validity of the machine learning approach used in this project.
+</p>
+
+<h2>Discussion / Results</h2>
+<div class="results-box">
+
+<h3>Simulation and Data Generation</h3>
+
+<p>
+Before applying machine learning, a rotor balancing simulation was developed to model the physical behavior of imbalance in rotating systems. The simulation calculates vibration responses based on mass distribution, rotational speed (RPM), and angular position, generating amplitude and phase measurements across two planes.
+</p>
+
+<p>
+This simulation was used to create a synthetic dataset that reflects real-world rotor behavior. By grounding the data in physical principles, the machine learning models were trained on meaningful patterns rather than arbitrary values, improving both accuracy and interpretability of the results.
+</p>
+
+<h2>Machine Learning Results</h2>
+
+<p>
+This project evaluated four machine learning classifiers — Random Forest, Logistic Regression, Support Vector Machine (SVM), and XGBoost — using an 80/20 training split to diagnose rotor balance condition and classify types of unbalance. All models were trained using vibration-based features including amplitude, phase, and trial mass parameters.
+</p>
+
+<h3>Physical Interpretation of the Model</h3>
+
+<p>
+Rotor imbalance occurs when mass is unevenly distributed around the axis of rotation. This imbalance generates centrifugal forces during operation, which manifest as measurable vibration in the system. In practical rotor balancing, engineers analyze vibration amplitude and phase to identify both the presence and type of imbalance.
+</p>
+
+<p>
+In this project, machine learning models were trained on these same vibration characteristics. Instead of manually interpreting the signals, the models learned patterns directly from the data. This creates a strong connection between the physical system and the computational model — the algorithms are not guessing randomly, but instead identifying relationships that are rooted in real mechanical behavior.
+</p>
+
+<p>
+For example, higher vibration amplitudes correspond to stronger imbalance forces, while phase differences between measurement planes help distinguish between types of imbalance such as static, couple, and dynamic conditions. The models effectively translate these physical principles into predictive rules.
+</p>
+
+<p>
+This relationship explains why the machine learning approach is effective: it is learning the same principles that engineers use in rotor diagnostics, but applying them in a faster and more automated way.
+</p>
+
+<p>
+For <strong>balance-state classification</strong>, both Random Forest and XGBoost achieved near-perfect performance, with accuracies of 1.0000 and 0.9983 respectively. Logistic Regression also performed strongly (0.9900), while SVM showed significantly lower accuracy (0.5083). These results indicate that the distinction between balanced and imbalanced rotors is highly separable, primarily driven by vibration amplitude features.
+</p>
+
+<p>
+For <strong>unbalance-type classification</strong>, which is a more complex multi-class problem, XGBoost outperformed all other models with an accuracy of 0.7817. Random Forest followed with 0.6767, while Logistic Regression (0.3483) and SVM (0.3517) performed significantly worse. This confirms that unbalance type classification involves nonlinear relationships that simpler linear models struggle to capture.
+</p>
+
+<p>
+Further analysis using precision, recall, and F1-score showed that Random Forest and XGBoost provided more balanced performance across all classes, while Logistic Regression and SVM tended to misclassify most cases into dominant categories such as quasi-static imbalance. Confusion matrices reinforced this observation, highlighting the limitations of linear classifiers for this problem.
+</p>
+
+<p>
+Feature importance analysis revealed that vibration amplitudes (<strong>plane1_amp</strong> and <strong>plane2_amp</strong>) were the most influential features for predicting balance state. For unbalance-type classification, phase-related features (<strong>plane1_phase</strong> and <strong>plane2_phase</strong>) played a critical role in distinguishing between different imbalance patterns such as couple, dynamic, and quasi-static conditions.
+</p>
+
+<h3>SHAP Interpretation (XGBoost Model)</h3>
+
+<p>
+To further understand how the best-performing model makes decisions, SHAP (Shapley Additive Explanations) was used to analyze feature contributions. The SHAP beeswarm plot showed that vibration amplitudes in both planes had the strongest influence on model predictions, confirming that imbalance severity is primarily driven by vibration magnitude.
+</p>
+
+<p>
+Phase measurements also had significant impact, particularly in separating different types of imbalance. This aligns with physical rotor behavior, where angular differences between vibration signals indicate how imbalance is distributed across the rotor.
+</p>
+
+<p>
+Trial parameters such as trial mass, trial angle, and trial radius contributed less to the model’s predictions. Additionally, rotational speed (RPM) showed relatively low influence, suggesting that imbalance classification depends more on vibration characteristics than operating speed within the tested range.
+</p>
+
+<p>
+Overall, the SHAP analysis confirms that the XGBoost model is learning meaningful physical relationships rather than arbitrary patterns, strengthening the validity of the machine learning approach used in this project.
+</p>
+
+<h3>Confusion Matrix Analysis</h3>
+
+<p>
+Confusion matrices provide a mathematical way to evaluate classification performance by comparing predicted values against actual values. Each row represents the true class, while each column represents the predicted class.
+</p>
+
+<h4>Best Balance-State Model (Random Forest / XGBoost)</h4>
+
+<img src="/static/confusion_balance.png" alt="Balance Confusion Matrix" width="400">
+
+<p>
+For balance-state classification, the confusion matrix shows perfect or near-perfect separation between balanced and imbalanced cases. This indicates that the model is highly effective at identifying whether a rotor is balanced. The diagonal dominance of the matrix confirms that predictions align almost entirely with actual values.
+</p>
+
+<h4>Best Unbalance-Type Model (XGBoost)</h4>
+
+<img src="/static/confusion_unbalance.png" alt="Unbalance Confusion Matrix" width="400">
+
+<p>
+For unbalance-type classification, the confusion matrix shows that XGBoost correctly classifies most cases across all imbalance types, although some misclassification still occurs between similar categories. This reflects the increased complexity of distinguishing between different imbalance patterns compared to simple balanced vs. imbalanced detection.
+</p>
+
+<p>
+From a mathematical perspective, confusion matrices highlight how classification errors are distributed, providing deeper insight than accuracy alone. This supports the evaluation of model reliability and helps identify where improvements can be made.
+</p>
+
+<h3>Conclusion</h3>
+
+<p>
+Based on the results, XGBoost was identified as the most effective classifier for this application due to its ability to handle nonlinear relationships and achieve the highest performance in unbalance-type classification. Random Forest also performed well and provided strong interpretability through feature importance analysis.
+</p>
+
+<p>
+In contrast, Logistic Regression and SVM showed limitations in handling complex multi-class classification problems, highlighting the need for more advanced nonlinear models in rotor diagnostics.
+</p>
+
+<p>
+This project demonstrates that machine learning can be successfully applied to rotor balancing diagnostics, providing accurate predictions and interpretable insights that align with real-world mechanical behavior. The integration of simulation, classification, and explainability tools such as SHAP creates a powerful framework for both analysis and decision-making in engineering applications.
+</p>
+
+</div>
+
+<div class="results-box">
+
+<h2>References</h2>
+
+<p>
+Click below to explore the sources used in this project:
+</p>
+
+<div class="button-group">
+
+  <a href="https://mljourney.com/machine-learning-algorithms-for-prediction/" target="_blank">
+    <button>Machine Learning Algorithms</button>
+  </a>
+
+  <a href="https://www.electricaltechnology.org/2024/07/rotor-balancing.html#google_vignette" target="_blank">
+    <button>Rotor Balancing Overview</button>
+  </a>
+
+  <a href="https://www.crystalinstruments.com/rotor-balancing" target="_blank">
+    <button>Crystal Instruments Guide</button>
+  </a>
+
+  <a href="https://vibromera.eu/guide-to-field-rotor-balancing-using-balanset-1a-instruments-theory-practice-and-problem-solving/" target="_blank">
+    <button>Field Balancing Guide</button>
+  </a>
+
+  <a href="https://www.hbkworld.com/en/knowledge/resource-center/articles/static-and-dynamic-balancing-part-two#title5" target="_blank">
+    <button>Static vs Dynamic Balancing</button>
+  </a>
+
+</div>
+
+</div>
+
+</body>
+</html>

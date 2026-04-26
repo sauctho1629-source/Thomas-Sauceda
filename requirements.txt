@@ -1,0 +1,9 @@
+flask
+numpy
+matplotlib
+pandas
+scikit-learn
+xgboost
+seaborn
+shap
+joblib

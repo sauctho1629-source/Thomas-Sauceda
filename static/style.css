@@ -1,0 +1,116 @@
+body {
+    font-family: Arial, sans-serif;
+    background-color: #f4f6f8;
+    margin: 0;
+    padding: 0;
+}
+
+.container {
+    width: 85%;
+    max-width: 1000px;
+    margin: 30px auto;
+    background: white;
+    padding: 25px;
+    border-radius: 10px;
+    box-shadow: 0 0 12px rgba(0, 0, 0, 0.12);
+}
+
+h1, h2 {
+    color: #1f3b5b;
+}
+
+p {
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+img {
+    width: 100%;
+    max-width: 850px;
+    display: block;
+    margin: 20px auto;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+}
+
+.results-box {
+    margin-top: 25px;
+    padding: 20px;
+    background: #eef3f8;
+    border-left: 5px solid #1f3b5b;
+    border-radius: 8px;
+}
+
+.download-buttons {
+    margin-top: 20px;
+}
+
+.download-buttons p {
+    margin: 10px 0;
+}
+
+label {
+    display: block;
+    margin-top: 12px;
+    font-weight: bold;
+}
+
+input {
+    width: 100%;
+    max-width: 300px;
+    padding: 8px;
+    margin-top: 4px;
+    margin-bottom: 8px;
+}
+
+table {
+    width: 100%;
+    margin-top: 15px;
+    border-collapse: collapse;
+}
+
+th {
+    background-color: #f0f0f0;
+}
+
+td, th {
+    text-align: center;
+}
+
+.button-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.button-group button {
+  padding: 10px 15px;
+  border: none;
+  background-color: #2c3e50;
+  color: white;
+  cursor: pointer;
+  border-radius: 5px;
+  transition: 0.3s;
+}
+
+.button-group button:hover {
+  background-color: #1abc9c;
+}
+
+.animation-layout {
+    display: flex;
+    gap: 25px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+}
+
+#rotorCanvas {
+    background: white;
+    border: 1px solid #ccc;
+    border-radius: 10px;
+}
+
+.animation-text {
+    max-width: 520px;
+}
